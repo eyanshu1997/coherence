@@ -1939,25 +1939,30 @@ func patchDocVars(path, folder, filenameStem string) {
 func rewriteFolderLinks(folderPath, oldRel, newRel string) {
 	oldSeg := "/" + strings.Trim(oldRel, "/") + "/"
 	newSeg := "/" + strings.Trim(newRel, "/") + "/"
-	newRelJSON, _ := json.Marshal(strings.Trim(newRel, "/"))
 	docFolderRe := regexp.MustCompile(`(window\.DOC_FOLDER\s*=\s*)"[^"]*"`)
-	entries, _ := filepath.Glob(filepath.Join(folderPath, "*.html"))
-	for _, htmlFile := range entries {
-		if filepath.Base(htmlFile) == "index.html" {
-			continue
+	// Walk the whole moved tree: a page in a subfolder carries its own DOC_FOLDER and
+	// links through the old prefix too, and a top-level-only rewrite leaves both stale.
+	filepath.WalkDir(folderPath, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".html") || d.Name() == "index.html" {
+			return nil
 		}
-		data, err := os.ReadFile(htmlFile)
+		data, err := os.ReadFile(p)
 		if err != nil {
-			continue
+			return nil
 		}
+		folder := strings.Trim(newRel, "/")
+		if sub, _ := filepath.Rel(folderPath, filepath.Dir(p)); sub != "." {
+			folder += "/" + filepath.ToSlash(sub)
+		}
+		folderJSON, _ := json.Marshal(folder)
 		s := string(data)
 		// A doc with no internal cross-links still carries window.DOC_FOLDER, which the
 		// browser posts comments against — so never skip on the link segment alone.
 		updated := strings.ReplaceAll(s, oldSeg, newSeg)
-		updated = docFolderRe.ReplaceAllString(updated, `${1}`+string(newRelJSON))
-		if updated == s {
-			continue
+		updated = docFolderRe.ReplaceAllString(updated, `${1}`+string(folderJSON))
+		if updated != s {
+			os.WriteFile(p, []byte(updated), 0644)
 		}
-		os.WriteFile(htmlFile, []byte(updated), 0644)
-	}
+		return nil
+	})
 }
