@@ -10,6 +10,21 @@ Run `/learn` after solving a non-trivial problem in the current session — a tr
 a useful debugging technique, a non-obvious workaround, a project convention discovered.
 Do NOT run this for trivial fixes (typos, simple syntax errors, one-time API outages).
 
+### Cross-session mode
+
+When asked to review a period or several sessions rather than the current one (for example
+"/learn over the last three days"), the inputs change:
+
+- A shared mistakes log, if the sessions keep one, is the primary input.
+- The transcripts of every session in the window. Read the **user turns** and grep them for
+  corrections ("no", "wrong", "I said", "again", "you keep"); each correction is a candidate
+  instance. Read subagent transcripts for tool errors only.
+- Count instances and cost per mistake class across sessions, not per session. A class that
+  repeats after a doc about it already existed is evidence that the doc is not the fix.
+
+The output is a ranked fix plan (one id per item, ranked by measured cost avoided, UNKNOWN where
+no cost was measured) for item-by-item approval, not a set of applied changes.
+
 ---
 
 ## Step 1 — Review the Session for New Skills
@@ -38,6 +53,13 @@ For each file, look for:
 3. **Gaps** — scenarios that occurred with no guidance in the doc, requiring ad-hoc decisions
 4. **Redundant/obsolete content** — instructions for workflows that no longer apply
 5. **Better approaches** — if the session found a better way than what's in an existing skill
+
+For every proposed doc or skill change, ask: **would a reader actually see this doc at the
+moment of the mistake?** A rule is read when it is loaded into every session or opened as part
+of the procedure being followed at that moment; it is not read when the mistake happens while
+doing something else (writing a command, relaying a claim, reasoning from a field name). If the
+answer is no, propose a tool, gate, hook or test instead, and say why the doc alone would not
+change the repeat rate.
 
 ---
 
@@ -86,6 +108,11 @@ Create a skill file at `~/.claude/skills/learned/[pattern-name].md`:
 ## When to Use
 [Trigger conditions — what should activate this skill]
 ```
+
+If the skill concerns coherence itself (doc generation, the data folder, publishing, comments),
+or anything else that must stay on this machine, add a line `scope: local` directly under the
+title. Skills are often copied into other repositories by a sync step; that step must skip any
+file carrying `scope: local`, so check with `grep -il coherence <file>` before syncing.
 
 ### Doc improvements
 Edit the relevant agent `.md` or `docs/instructions.md` file in place using the Edit tool.
