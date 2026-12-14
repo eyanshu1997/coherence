@@ -2,6 +2,7 @@ package versioning
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -587,5 +588,24 @@ func TestReasonDelimitersAreStripped(t *testing.T) {
 	}
 	if strings.Contains(revs[0].Subject, "\x1f") {
 		t.Errorf("delimiter survived into the subject: %q", revs[0].Subject)
+	}
+}
+
+func TestCommitRaceWithAnotherProcessIsNotAnError(t *testing.T) {
+	s, work := newStore(t)
+	writeDoc(t, work, "proj/doc.html", "v1")
+	beforeCommit = func() {
+		cmd := exec.Command("git", "--git-dir="+s.gitDir, "--work-tree="+work, "commit", "--no-verify", "-qm", "other process")
+		cmd.Env = gitEnv()
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("simulated commit: %v %s", err, out)
+		}
+	}
+	defer func() { beforeCommit = nil }()
+	if err := s.CommitNow("ours"); err != nil {
+		t.Fatalf("a snapshot another process already committed must not fail: %v", err)
+	}
+	if revs, err := s.History("proj/doc.html", 10); err != nil || len(revs) != 1 {
+		t.Fatalf("want the other process's single revision, got %d (%v)", len(revs), err)
 	}
 }
