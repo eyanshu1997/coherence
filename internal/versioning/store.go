@@ -474,17 +474,27 @@ func (s *Store) commit(msg string) error {
 	if len(msg) > 200 {
 		msg = msg[:197] + "…"
 	}
+	if beforeCommit != nil {
+		beforeCommit()
+	}
 	for attempt := 0; attempt < 5; attempt++ {
 		if _, err = s.run("commit", "--no-verify", "-m", msg); err == nil {
 			return nil
 		}
 		if !isLockContention(err) {
-			return err
+			break
 		}
 		time.Sleep(time.Duration(200*(attempt+1)) * time.Millisecond)
 	}
+	// The other process's "add -A" may have committed these changes first.
+	if _, derr := s.run("diff", "--cached", "--quiet"); derr == nil {
+		return nil
+	}
 	return err
 }
+
+// beforeCommit is a test seam that runs between the staged-changes check and the commit.
+var beforeCommit func()
 
 // writeSizeExcludes regenerates the size-based half of $GIT_DIR/info/exclude.
 // The static patterns are rewritten with it so the file always has both halves.
