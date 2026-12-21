@@ -304,6 +304,15 @@ body {
   font-weight: 500;
 }
 
+/* Narrow screens: the header row wraps (actions drop under the breadcrumb) instead of clipping its right side. */
+@media (max-width: 900px) {
+  .site-header { height: auto; min-height: 56px; flex-wrap: wrap; padding: 8px 16px; gap: 6px 8px; }
+  .site-header .header-breadcrumb { margin-left: 8px; min-width: 0; flex: 1 1 120px; }
+  .site-header .header-tag { margin-left: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .site-header > .header-tag ~ * { flex-shrink: 0; }
+  .site-header .share-btn { margin-left: 0; }
+}
+
 /* ── Main content ── */
 .main {
   flex: 1;
@@ -452,6 +461,10 @@ pre:hover .copy-btn { opacity: 1; }
   margin: 16px 0;
   font-size: 14px;
 }
+/* Wide tables scroll inside their own box (the page clips sideways overflow); long words and URLs wrap. */
+.content table { display: block; width: max-content; min-width: 100%; max-width: 100%; overflow-x: auto; }
+.content { overflow-wrap: break-word; }
+.content pre, .content table { overflow-wrap: normal; }
 .content th, table.doc-table th {
   background: var(--surface);
   color: var(--text3);
